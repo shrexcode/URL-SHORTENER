@@ -1,85 +1,86 @@
-# URL Shortener — Backend (FastAPI)
+# URL Shortener
 
-A REST API for shortening URLs, with user accounts, custom aliases, visit
+A full-stack URL shortener with user accounts, custom aliases, visit
 tracking, and link expiration.
 
-## Tech stack
-- **FastAPI** — web framework
-- **SQLAlchemy** — ORM
-- **SQLite** — database (a single file, `url_shortener.db`, created automatically)
-- **passlib (bcrypt)** — password hashing
-- **python-jose** — JWT tokens for authentication
-- **pytest** — tests
+- **Backend**: FastAPI + SQLAlchemy + SQLite ([backend/README.md](backend/README.md))
+- **Frontend**: React ([frontend/README.md](frontend/README.md))
+- **API docs**: [docs/API.md](docs/API.md)
 
-## 1. Setup
+## Features
 
+- 🔗 Shorten any URL, with an auto-generated or custom short code
+- 👤 User registration & secure login (passwords hashed with bcrypt, JWT auth)
+- 🔒 Only the owner of a link can view its stats or delete it
+- 🔁 Redirect endpoint that tracks the number of visits
+- ⏰ Optional expiration date for links
+- ✅ Input validation (invalid URLs, duplicate aliases, bad credentials, etc.)
+- 💾 Data persists in a SQLite file — restarting the app doesn't lose data
+- 🧪 26 automated backend tests covering auth, ownership, and edge cases
+
+## Quick start
+
+You need two terminals — one for the backend, one for the frontend.
+
+**Terminal 1 — backend**
 ```bash
 cd backend
 python -m venv venv
-source venv/bin/activate      # On Windows: venv\Scripts\activate
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-## 2. Run the server
-
-```bash
 uvicorn app.main:app --reload
 ```
+Backend running at http://localhost:8000 (docs at http://localhost:8000/docs)
 
-The API is now running at http://localhost:8000
+**Terminal 2 — frontend**
+```bash
+cd frontend
+npm install
+npm start
+```
+Frontend running at http://localhost:3000
 
-Interactive, auto-generated API docs (Swagger UI) are at:
-**http://localhost:8000/docs**
+Open http://localhost:3000, create an account, and start shortening URLs!
 
-You can try every endpoint directly from that page, including logging in
-and clicking "Authorize" to test protected endpoints.
+## Project layout
 
-The database file `url_shortener.db` is created automatically the first
-time you run the app, and **data persists across restarts** — it's not
-in-memory.
+```
+url-shortener/
+├── backend/          # FastAPI application
+│   ├── app/
+│   ├── tests/
+│   └── README.md
+├── frontend/         # React application
+│   ├── src/
+│   └── README.md
+├── docs/
+│   └── API.md        # Full API reference
+└── README.md          # (this file)
+```
 
-## 3. Run the tests
+## How it works (for beginners)
+
+1. **`POST /urls`** takes a long URL and creates a random 6-character (or
+   custom) short code, saving `{short_code -> original_url}` in the
+   database.
+2. **`GET /{short_code}`** looks up that code in the database and issues
+   an HTTP redirect to the original URL, incrementing a visit counter
+   each time.
+3. Passwords are never stored as-is — `passlib`/`bcrypt` turns them into
+   a one-way hash at registration, and login compares hashes, not
+   plaintext.
+4. After logging in, the backend gives the frontend a **JWT token** —
+   a signed piece of text proving who you are. The frontend stores it in
+   `localStorage` and attaches it as an `Authorization: Bearer <token>`
+   header on every request that needs to know who you are (e.g. "list my
+   URLs").
+5. On protected endpoints, the backend checks `url.owner_id == current_user.id`
+   before allowing a delete or stats view — this is the "authorization"
+   layer that stops one user from touching another user's links.
+
+## Running tests
 
 ```bash
+cd backend
 pytest -v
 ```
-
-Tests use a separate in-memory SQLite database, so they never touch your
-real `url_shortener.db` file.
-
-## 4. Configuration
-
-All configuration is done through environment variables (see `app/config.py`):
-
-| Variable | Default | Description |
-|---|---|---|
-| `SECRET_KEY` | `dev-secret-key-change-me` | Used to sign JWT tokens. **Change this in production.** |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | How long a login session lasts. |
-| `DATABASE_URL` | `sqlite:///./url_shortener.db` | Database connection string. |
-| `BASE_URL` | `http://localhost:8000` | Used to build the full short link returned to users. |
-
-Example:
-```bash
-export SECRET_KEY="$(openssl rand -hex 32)"
-export BASE_URL="https://short.example.com"
-```
-
-## 5. Project structure
-
-```
-backend/
-  app/
-    main.py        # API routes
-    models.py       # Database tables (User, URL)
-    schemas.py      # Request/response validation (Pydantic)
-    auth.py         # Password hashing + JWT logic
-    crud.py         # Database queries
-    database.py     # DB engine/session setup
-    config.py       # Settings
-  tests/
-    test_auth.py    # Registration/login tests
-    test_urls.py    # URL shortening/auth/expiry tests
-  requirements.txt
-```
-
-See [`../docs/API.md`](../docs/API.md) for full endpoint documentation.
